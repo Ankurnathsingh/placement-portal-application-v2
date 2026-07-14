@@ -19,10 +19,7 @@ from werkzeug.utils import secure_filename
 from .models import *
 
 
-# ============================================================
 # ROLE BASED ACCESS DECORATOR
-# ============================================================
-
 def role_required(required_role):
 
     def decorator(fn):
@@ -295,3 +292,673 @@ def signup():
         return jsonify({
             "message": "Company registered successfully. Awaiting admin approval."
         }), 201
+    
+
+# ============================================================
+# ADMIN DASHBOARD
+# ============================================================
+
+@app.route("/admin/dashboard", methods=["GET"])
+@role_required("admin")
+def admin_dashboard():
+
+    return jsonify({
+
+        "total_students": Student.query.count(),
+
+        "total_companies": Company.query.count(),
+
+        "total_drives": PlacementDrive.query.count(),
+
+        "total_applications": Application.query.count(),
+
+        "active_page" : 'dashboard',
+
+    }), 200
+
+# ============================================================
+# GET ALL STUDENTS
+# ============================================================
+
+@app.route("/admin/students", methods=["GET"])
+@role_required("admin")
+def get_students():
+
+    students = Student.query.all()
+
+    return jsonify({
+
+        "students":[
+
+            {
+
+                "id": student.id,
+
+                "full_name": student.full_name,
+
+                "roll_no": student.roll_no,
+
+                "department": student.department,
+
+                "cgpa": student.cgpa,
+
+                "email": student.email,
+
+                "is_blacklisted": student.is_blacklisted
+
+            }
+
+            for student in students
+        ]
+    }),200
+
+
+# ============================================================
+# GET ONE STUDENT
+# ============================================================
+
+@app.route("/admin/students/<int:id>", methods=["GET"])
+@role_required("admin")
+def get_student(id):
+
+    student = Student.query.get_or_404(id)
+
+
+    return jsonify({
+
+        "student":{
+
+            "id": student.id,
+
+            "full_name": student.full_name,
+
+            "roll_no": student.roll_no,
+
+            "department": student.department,
+
+            "cgpa": student.cgpa,
+
+            "email": student.email,
+
+            "is_blacklisted": student.is_blacklisted,
+
+            "resume_url":
+                f"/static/resumes/{student.resume_link}"
+
+        }
+
+    }),200
+
+
+
+# ============================================================
+# BLACKLIST STUDENT
+# ============================================================
+
+@app.route(
+    "/admin/students/<int:id>/blacklist",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def blacklist_student(id):
+
+    student = Student.query.get_or_404(id)
+
+    student.is_blacklisted = True
+
+    db.session.commit()
+
+
+    return jsonify({
+
+        "message":"Student blacklisted successfully."
+
+    }),200
+
+
+# ============================================================
+# UNBLACKLIST STUDENT
+# ============================================================
+
+@app.route(
+    "/admin/students/<int:id>/unblacklist",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def unblacklist_student(id):
+
+    student = Student.query.get_or_404(id)
+
+    student.is_blacklisted = False
+
+    db.session.commit()
+
+
+    return jsonify({
+
+        "message":"Student activated successfully."
+
+    }),200
+
+
+# ============================================================
+# GET ALL COMPANIES
+# ============================================================
+
+@app.route("/admin/companies", methods=["GET"])
+@role_required("admin")
+def get_companies():
+
+    companies = Company.query.all()
+
+    return jsonify({
+
+        "companies":[
+
+            {
+
+                "id": company.id,
+
+                "full_name": company.full_name,
+
+                "email": company.email,
+
+                "website": company.website,
+
+                "is_approved": company.is_approved,
+
+                "is_blacklisted": company.is_blacklisted
+
+            }
+
+            for company in companies
+
+        ]
+
+    }),200
+
+# ============================================================
+# GET ONE COMPANY
+# ============================================================
+
+@app.route("/admin/companies/<int:id>", methods=["GET"])
+@role_required("admin")
+def get_company(id):
+
+    company = Company.query.get_or_404(id)
+
+
+    if company.is_blacklisted:
+
+        status = "Blacklisted"
+
+    elif company.is_approved:
+
+        status = "Approved"
+
+    else:
+
+        status = "Pending"
+
+
+    return jsonify({
+
+        "company":{
+
+            "id": company.id,
+
+            "full_name": company.full_name,
+
+            "email": company.email,
+
+            "website": company.website,
+
+            "address": company.address,
+
+            "description": company.description,
+
+            "status": status,
+
+            "is_approved": company.is_approved,
+
+            "is_blacklisted": company.is_blacklisted
+
+        }
+
+    }),200
+
+# ============================================================
+# APPROVE COMPANY
+# ============================================================
+
+@app.route(
+    "/admin/companies/<int:id>/approve",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def approve_company(id):
+
+    company = Company.query.get_or_404(id)
+
+    company.is_approved = True
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Company approved successfully."
+
+    }),200
+
+# ============================================================
+# REJECT COMPANY
+# ============================================================
+
+@app.route(
+    "/admin/companies/<int:id>/reject",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def reject_company(id):
+
+    company = Company.query.get_or_404(id)
+
+    company.is_approved = False
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Company rejected successfully."
+
+    }),200
+
+# ============================================================
+# BLACKLIST COMPANY
+# ============================================================
+
+@app.route(
+    "/admin/companies/<int:id>/blacklist",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def blacklist_company(id):
+
+    company = Company.query.get_or_404(id)
+
+    company.is_blacklisted = True
+
+
+    for drive in company.drives:
+
+        if drive.status != "closed":
+
+            drive.status = "blocked"
+
+
+    db.session.commit()
+
+
+    return jsonify({
+
+        "message":"Company blacklisted successfully."
+
+    }),200
+
+# ============================================================
+# UNBLACKLIST COMPANY
+# ============================================================
+
+@app.route(
+    "/admin/companies/<int:id>/unblacklist",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def unblacklist_company(id):
+
+    company = Company.query.get_or_404(id)
+
+    company.is_blacklisted = False
+
+
+    for drive in company.drives:
+
+        if drive.status == "blocked":
+
+            drive.status = "Pending"
+
+
+    db.session.commit()
+
+
+    return jsonify({
+
+        "message":"Company activated successfully."
+
+    }),200
+
+
+
+# ============================================================
+# GET ALL PLACEMENT DRIVES
+# ============================================================
+
+@app.route("/admin/drives", methods=["GET"])
+@role_required("admin")
+def get_drives():
+
+    drives = PlacementDrive.query.all()
+
+    return jsonify({
+
+        "drives":[
+
+            {
+
+                "id": drive.id,
+
+                "title": drive.title,
+
+                "company_name": drive.company.full_name,
+
+                "deadline": drive.deadline,
+
+                "status": drive.status,
+
+                "total_applications": len(drive.applications)
+
+            }
+
+            for drive in drives
+
+        ]
+
+    }),200
+
+
+# ============================================================
+# GET ONE DRIVE
+# ============================================================
+
+@app.route("/admin/drives/<int:id>", methods=["GET"])
+@role_required("admin")
+def get_drive(id):
+
+    drive = PlacementDrive.query.get_or_404(id)
+
+    return jsonify({
+
+        "drive":{
+
+            "id": drive.id,
+
+            "title": drive.title,
+
+            "description": drive.description,
+
+            "salary": drive.salary,
+
+            "location": drive.location,
+
+            "deadline": drive.application_deadline,
+
+            "status": drive.status,
+
+            "company_name": drive.company.full_name,
+
+            "total_applications": len(drive.applications)
+
+        }
+
+    }),200
+
+# ============================================================
+# APPROVE DRIVE
+# ============================================================
+
+@app.route(
+    "/admin/drives/<int:id>/approve",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def approve_drive(id):
+
+    drive = PlacementDrive.query.get_or_404(id)
+
+    drive.status = "approved"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Placement drive approved."
+
+    }),200
+
+# ============================================================
+# REJECT DRIVE
+# ============================================================
+
+@app.route(
+    "/admin/drives/<int:id>/reject",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def reject_drive(id):
+
+    drive = PlacementDrive.query.get_or_404(id)
+
+    drive.status = "rejected"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Placement drive rejected."
+
+    }),200
+
+# ============================================================
+# BLOCK DRIVE
+# ============================================================
+
+@app.route(
+    "/admin/drives/<int:id>/block",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def block_drive(id):
+
+    drive = PlacementDrive.query.get_or_404(id)
+
+    drive.status = "blocked"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Placement drive blocked."
+
+    }),200
+
+
+# ============================================================
+# UNBLOCK DRIVE
+# ============================================================
+
+@app.route(
+    "/admin/drives/<int:id>/unblock",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def unblock_drive(id):
+
+    drive = PlacementDrive.query.get_or_404(id)
+
+    drive.status = "Pending"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Placement drive activated."
+
+    }),200
+
+
+# ============================================================
+# GET ALL APPLICATIONS
+# ============================================================
+
+@app.route("/admin/applications", methods=["GET"])
+@role_required("admin")
+def get_applications():
+
+    applications = Application.query.all()
+
+    return jsonify({
+
+        "applications":[
+
+            {
+
+                "id": application.id,
+
+                "student_name": application.student.full_name,
+
+                "roll_no": application.student.roll_no,
+
+                "company_name": application.drive.company.full_name,
+
+                "drive_title": application.drive.title,
+
+                "status": application.status
+
+            }
+
+            for application in applications
+
+        ]
+
+    }),200
+
+# ============================================================
+# BLOCK APPLICATION
+# ============================================================
+
+@app.route(
+    "/admin/applications/<int:id>/block",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def block_application(id):
+
+    application = Application.query.get_or_404(id)
+
+    application.status = "blocked"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Application blocked."
+
+    }),200
+
+# ============================================================
+# UNBLOCK APPLICATION
+# ============================================================
+
+@app.route(
+    "/admin/applications/<int:id>/unblock",
+    methods=["PATCH"]
+)
+@role_required("admin")
+def unblock_application(id):
+
+    application = Application.query.get_or_404(id)
+
+    application.status = "applied"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "message":"Application activated."
+
+    }),200
+
+# ============================================================
+# SEARCH
+# ============================================================
+
+@app.route("/admin/search", methods=["GET"])
+@role_required("admin")
+def admin_search():
+
+    search_type = request.args.get("type")
+
+    query = request.args.get("query")
+
+    results = []
+
+
+    if query:
+
+        if search_type == "student":
+
+            students = Student.query.filter(
+
+                (Student.full_name.ilike(f"%{query}%")) |
+
+                (Student.roll_no.ilike(f"%{query}%")) |
+
+                (Student.email.ilike(f"%{query}%"))
+
+            ).all()
+
+
+            results = [
+
+                {
+
+                    "id": student.id,
+
+                    "full_name": student.full_name,
+
+                    "email": student.email
+
+                }
+
+                for student in students
+
+            ]
+
+
+        elif search_type == "company":
+
+            companies = Company.query.filter(
+
+                Company.full_name.ilike(f"%{query}%")
+
+            ).all()
+
+            results = [
+                {
+
+                    "id": company.id,
+
+                    "full_name": company.full_name,
+
+                    "email": company.email
+
+                }
+                for company in companies
+            ]
+
+    return jsonify({
+
+        "results": results
+
+    }),200
+

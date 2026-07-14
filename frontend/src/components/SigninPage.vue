@@ -47,7 +47,8 @@
 
 
 <script>
-import axios from "axios"
+import api from "../services/api"
+
 export default {
     name: "SigninPage",
     data() {
@@ -57,7 +58,6 @@ export default {
             errorMessage: ""
         }
     },
-
 
     computed: {
         role() {
@@ -70,7 +70,7 @@ export default {
             this.errorMessage = ""
             try {
 
-                const response = await axios.post( "http://127.0.0.1:5000/signin",
+                const response = await api.post( "http://127.0.0.1:5000/signin",
                     {
                         email: this.email,
                         password: this.password,
@@ -84,7 +84,7 @@ export default {
 
                 //console.log(response.data.access_token)
                 //console.log(response.data.role)
-                //this.$router.push(`/${response.data.role}/dashboard`)
+                this.$router.push(`/${response.data.role}/dashboard`)
 
             }
 
