@@ -1,11 +1,13 @@
 from functools import wraps
 from datetime import datetime
 import os
+from app import cache
 
 from flask import current_app as app, jsonify, request
 
 from flask_jwt_extended import (
     verify_jwt_in_request,
+    jwt_required,
     get_jwt_identity,
     create_access_token
 )
@@ -18,6 +20,15 @@ from werkzeug.security import (
 from werkzeug.utils import secure_filename
 
 from .models import *
+
+from flask import send_from_directory
+from celery.result import AsyncResult
+
+from .tasks import (
+    student_csv_report,
+    company_csv_report,
+    monthly_placement_report,
+)
 
 
 # ROLE BASED ACCESS DECORATOR
@@ -601,7 +612,11 @@ def unblacklist_company(id):
 
 @app.route("/admin/drives", methods=["GET"])
 @role_required("admin")
+@cache.cached(timeout=300)
+
 def get_drives():
+
+    print("FETCHING FROM DATABASE")
 
     drives = PlacementDrive.query.all()
 
@@ -672,6 +687,8 @@ def approve_drive(id):
 
     db.session.commit()
 
+    cache.clear() 
+
     return jsonify({
 
         "message":"Placement drive approved."
@@ -691,6 +708,8 @@ def reject_drive(id):
     drive.status = "rejected"
 
     db.session.commit()
+
+    cache.clear() 
 
     return jsonify({
 
@@ -712,6 +731,8 @@ def block_drive(id):
 
     db.session.commit()
 
+    cache.clear() 
+
     return jsonify({
 
         "message":"Placement drive blocked."
@@ -732,6 +753,8 @@ def unblock_drive(id):
     drive.status = "Pending"
 
     db.session.commit()
+
+    cache.clear() 
 
     return jsonify({
 
@@ -1998,13 +2021,13 @@ def student_withdraw_application(application_id):
 
 
 # ============================================================
-# GET STUDENT APPLICATIONS
+# GET STUDENT APPLICATIONS  ------> used Caching
 # ============================================================
 
 @app.route("/student/applications", methods=["GET"])
 @role_required("student")
 def student_applications():
-
+    
     student_id = get_current_user_id()
 
     applications = Application.query.filter_by( student_id=student_id ).order_by (
@@ -2108,3 +2131,185 @@ def student_company_detail(company_id):
     }), 200
 
 
+
+
+# =========================================================
+# BACKEND JOBS - CSV EXPORT
+# =========================================================
+
+
+# ---------------------------------------------------------
+# STUDENT CSV EXPORT
+# ---------------------------------------------------------
+
+@app.route(
+    "/student/export-applications",
+    methods=["POST"],
+)
+@jwt_required()
+def export_student_applications():
+
+    identity = get_jwt_identity()
+
+    role, student_id = identity.split(":")
+
+    if role != "student":
+
+        return jsonify({
+            "message": "Unauthorized access"
+        }), 403
+
+    student = Student.query.get(
+        int(student_id)
+    )
+
+    if not student:
+
+        return jsonify({
+            "message": "Student not found"
+        }), 404
+
+    result = student_csv_report.delay(
+        student.id
+    )
+
+    return jsonify({
+        "message": "CSV export started",
+        "task_id": result.id,
+    }), 202
+
+
+# ---------------------------------------------------------
+# COMPANY CSV EXPORT
+# ---------------------------------------------------------
+
+@app.route(
+    "/company/export-applications",
+    methods=["POST"],
+)
+@jwt_required()
+def export_company_applications():
+
+    identity = get_jwt_identity()
+
+    role, company_id = identity.split(":")
+
+    if role != "company":
+
+        return jsonify({
+            "message": "Unauthorized access"
+        }), 403
+
+    company = Company.query.get(
+        int(company_id)
+    )
+
+    if not company:
+
+        return jsonify({
+            "message": "Company not found"
+        }), 404
+
+    result = company_csv_report.delay(
+        company.id
+    )
+
+    return jsonify({
+        "message": "CSV export started",
+        "task_id": result.id,
+    }), 202
+
+
+# ---------------------------------------------------------
+# CHECK CSV TASK STATUS
+# ---------------------------------------------------------
+
+@app.route(
+    "/csv-result/<task_id>",
+    methods=["GET"],
+)
+def csv_result(task_id):
+
+    result = AsyncResult(
+        task_id,
+        app=app.extensions["celery"],
+    )
+
+    print("TASK ID:", task_id)
+    print("TASK STATUS:", result.status)
+    print("TASK RESULT:", result.result)
+
+    if result.status == "FAILURE":
+
+        return jsonify({
+            "status": "failed",
+            "message": str(result.result),
+        }), 200
+
+    if result.status != "SUCCESS":
+
+        return jsonify({
+            "status": "pending",
+        }), 200
+
+    filename = result.result
+
+    return jsonify({
+        "status": "completed",
+        "filename": filename,
+    }), 200
+
+
+# ---------------------------------------------------------
+# DOWNLOAD GENERATED CSV
+# ---------------------------------------------------------
+
+@app.route(
+    "/download-csv/<filename>",
+    methods=["GET"],
+)
+def download_csv(filename):
+
+    export_folder = os.path.abspath(
+        os.path.join(
+            os.path.dirname(__file__),
+            "..",
+            "static",
+            "exports",
+        )
+    )
+
+    print(
+        "EXPORT FOLDER:",
+        export_folder
+    )
+
+    print(
+        "DOWNLOADING FILE:",
+        filename
+    )
+
+    return send_from_directory(
+        export_folder,
+        filename,
+        as_attachment=True,
+    )
+
+
+
+    # ---------------------------------------------------------
+# TEST MONTHLY PLACEMENT REPORT
+# ---------------------------------------------------------
+
+@app.route(
+    "/api/send-monthly-report",
+    methods=["GET"],
+)
+def send_monthly_report():
+
+    result = monthly_placement_report.delay()
+
+    return jsonify({
+        "message": "Monthly placement report job started",
+        "task_id": result.id,
+    }), 202

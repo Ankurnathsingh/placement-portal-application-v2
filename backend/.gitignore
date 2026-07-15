@@ -6,3 +6,8 @@ __pycache__/
 
 # SQLite database (inside instance folder)
 instance/
+
+celrybeat_schedule
+
+dump.rdb
+

@@ -27,3 +27,21 @@ export const getStudentInterviews = () => api.get("/student/interviews");
 
 // COMPANIES
 export const getStudentCompany = (id) => api.get(`/student/companies/${id}`);
+
+
+export const exportStudentApplications = () => {
+
+    return api.post(
+        "/student/export-applications"
+    )
+
+}
+
+
+export const checkCsvResult = (taskId) => {
+
+    return api.get(
+        `/csv-result/${taskId}`
+    )
+
+}

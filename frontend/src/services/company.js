@@ -28,3 +28,21 @@ export const scheduleInterview = (id, data) => api.post(`/company/applications/$
 
 // STUDENTS
 export const getApplicantStudent = (id) => api.get(`/company/students/${id}`);
+
+
+export const exportCompanyApplications = () => {
+
+    return api.post(
+        "/company/export-applications"
+    )
+
+}
+
+
+export const checkCsvResult = (taskId) => {
+
+    return api.get(
+        `/csv-result/${taskId}`
+    )
+
+}
