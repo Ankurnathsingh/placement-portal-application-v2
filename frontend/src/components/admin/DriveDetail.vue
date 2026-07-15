@@ -12,15 +12,15 @@
             </p>
 
             <p>
-                <b>Description :</b> {{ drive.description }}
+                <b>Description :</b> {{ drive.job_description }}
             </p>
 
             <p>
-                <b>Package :</b> {{ drive.salary }}
+                <b>Package :</b> {{ drive.salary_package }}
             </p>
 
             <p>
-                <b>Location :</b> {{ drive.location }}
+                <b>Location :</b> {{ drive.job_location }}
             </p>
 
             <p>

@@ -20,7 +20,7 @@
                         <td>{{ drive.title }}</td>
                         <td>{{ drive.company_name }}</td>
                         <td>{{ drive.total_applications }}</td>
-                        <td>{{ drive.deadline }}</td>
+                        <td>{{ formatDate(drive.deadline) }}</td>
                         <td>{{ drive.status }}</td>
 
                         <td>
@@ -106,6 +106,17 @@ export default {
             await unblockDrive(id);
             this.loadDrives();
         },
+
+        formatDate(date){
+
+            if (!date) {
+                return "";
+            }
+
+            return new Date(date).toLocaleDateString("en-GB");
+
+        },
+        
     },
 
     mounted() {

@@ -55,9 +55,13 @@ class PlacementDrive(db.Model):
     min_cgpa = db.Column(db.Float, nullable=False)
     deadline = db.Column(db.Date, nullable=False)
 
-    status = db.Column(db.String, default="Pending") # pending, approved, rejected, blocked, closed
+    required_skills = db.Column(db.Text, nullable=False)
+    required_experience = db.Column(db.String, nullable=False)
+    benefits = db.Column(db.Text, nullable=True)
 
-    company_id = db.Column(db.Integer,db.ForeignKey("companies.id"),nullable=False)
+    status = db.Column(db.String, default="Pending") # Pending , approved , rejected , blocked , closed
+
+    company_id = db.Column(db.Integer, db.ForeignKey("companies.id"), nullable=False)
 
     applications = db.relationship("Application", backref="drive", cascade="all, delete")
 
@@ -67,10 +71,12 @@ class Application(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
-    student_id = db.Column(db.Integer,db.ForeignKey("students.id"),nullable=False)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.id"), nullable=False)
+    drive_id = db.Column(db.Integer, db.ForeignKey("placement_drives.id"), nullable=False)
 
-    drive_id = db.Column(db.Integer,db.ForeignKey("placement_drives.id"),nullable=False)
+    status = db.Column(db.String, default="applied") # applied, shortlisted, rejected, selected, blocked
 
-    status = db.Column(db.String,default="applied") # applied, shortlisted, rejected, selected
-
+    feedback = db.Column(db.Text, nullable=True)
+    interview_date = db.Column(db.DateTime, nullable=True)
+    interview_details = db.Column(db.Text, nullable=True)
     applied_at = db.Column(db.DateTime, default=db.func.current_timestamp())

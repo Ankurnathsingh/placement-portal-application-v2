@@ -92,6 +92,9 @@ export default{
     .status-blacklisted { background-color: #f2f2f2; }
     .status-pending { background-color: #ffffff; }
 
-    .nav-link.active {font-weight: 600; border-bottom: 3px solid #0d6efd;
+
+    .nav-link.router-link-active {
+        font-weight: 600;
+        border-bottom: 3px solid #0d6efd;
     }
 </style>

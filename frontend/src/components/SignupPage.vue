@@ -151,7 +151,7 @@ export default {
             }
 
             try {
-                const response = await api.post("http://127.0.0.1:5000/signup", formData)
+                const response = await api.post("/signup", formData)
 
                 this.successMessage =response.data.message
 
