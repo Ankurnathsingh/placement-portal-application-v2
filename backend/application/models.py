@@ -20,6 +20,9 @@ class Student(db.Model):
     cgpa = db.Column(db.Float,nullable=False)
     resume_link = db.Column(db.String,nullable=False)
     is_blacklisted = db.Column(db.Boolean, default=False)
+    education = db.Column(db.Text, nullable=True)
+    skills = db.Column(db.Text, nullable=True)
+    experience = db.Column(db.Text, nullable=True)
 
     email = db.Column(db.String, unique=True, nullable=False)
     password = db.Column(db.String, nullable=False)

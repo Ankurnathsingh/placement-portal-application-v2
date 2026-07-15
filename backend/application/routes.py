@@ -157,6 +157,9 @@ def signup():
         roll_no = request.form.get("roll_no")
         department = request.form.get("department")
         cgpa = request.form.get("cgpa")
+        education = request.form.get("education")
+        skills = request.form.get("skills")
+        experience = request.form.get("experience")
         email = request.form.get("email")
         password = request.form.get("password")
 
@@ -176,31 +179,34 @@ def signup():
             return jsonify({
                 "message": "All student fields are required"
             }), 400
+        
+        try:
+            cgpa = float(cgpa)
+        except ValueError:
+            return jsonify({
+                "message": "Invalid CGPA"
+            }), 400
+
+        if cgpa < 0 or cgpa > 10:
+            return jsonify({
+                "message": "CGPA must be between 0 and 10"
+            }), 400
 
 
-        existing_email = Student.query.filter_by(
-            email=email
-        ).first()
+        existing_email = Student.query.filter_by( email=email ).first()
 
 
         if existing_email:
-
             return jsonify({
                 "message": "Email already exists"
             }), 409
 
-
-        existing_roll = Student.query.filter_by(
-            roll_no=roll_no
-        ).first()
-
+        existing_roll = Student.query.filter_by( roll_no=roll_no ).first()
 
         if existing_roll:
-
             return jsonify({
                 "message": "Roll number already exists"
             }), 409
-
 
         filename = secure_filename(resume.filename)
 
@@ -222,12 +228,14 @@ def signup():
 
         resume.save(filepath)
 
-
         new_student = Student(
             full_name=full_name,
             roll_no=roll_no,
             department=department,
-            cgpa=float(cgpa),
+            cgpa=cgpa,
+            education=education,
+            skills=skills,
+            experience=experience,
             resume_link=filename,
             email=email,
             password=generate_password_hash(password)
@@ -1491,6 +1499,611 @@ def company_student_detail(student_id):
                 f"/static/resumes/{student.resume_link}",
 
             "is_blacklisted":student.is_blacklisted
+        }
+    }), 200
+
+
+# ============================================================
+# STUDENT DASHBOARD
+# ============================================================
+
+@app.route("/student/dashboard", methods=["GET"])
+@role_required("student")
+def student_dashboard():
+
+    student_id = get_current_user_id()
+    student = Student.query.get_or_404(student_id)
+
+
+    total_drives = PlacementDrive.query.filter_by( status="approved" ).count()
+    applications = Application.query.filter_by( student_id=student_id ).all()
+
+
+    total_applications = len(applications)
+
+
+    total_shortlisted = sum(
+        1
+        for application in applications
+        if application.status == "shortlisted"
+    )
+
+
+    total_selected = sum(
+        1
+        for application in applications
+        if application.status == "selected"
+    )
+
+
+    notifications = []
+
+
+    for application in applications:
+
+        if application.status == "shortlisted":
+            if application.interview_date:
+                message = (
+                    f"{application.drive.title}: "
+                    "Interview has been scheduled."
+                )
+
+            else:
+                message = (
+                    f"{application.drive.title}: "
+                    "You have been shortlisted."
+                )
+
+
+        elif application.status == "rejected":
+            message = (
+                f"{application.drive.title}: "
+                "Unfortunately, your application was not selected."
+            )
+
+
+        elif application.status == "selected":
+            message = (
+                f"{application.drive.title}: "
+                "Congratulations! You have been selected."
+            )
+
+
+        elif application.status == "blocked":
+            message = (
+                f"{application.drive.title}: "
+                "Your application has been blocked. Contact admin."
+            )
+
+
+        else:
+            continue
+
+
+        notifications.append({
+            "application_id": application.id,
+            "message": message,
+            "status": application.status
+        })
+
+
+    return jsonify({
+        "student_name": student.full_name,
+        "total_drives": total_drives,
+        "total_applications": total_applications,
+        "total_shortlisted": total_shortlisted,
+        "total_selected": total_selected,
+        "notifications": notifications
+    }), 200
+
+
+# ============================================================
+# GET STUDENT PROFILE
+# ============================================================
+
+@app.route("/student/profile", methods=["GET"])
+@role_required("student")
+def student_profile():
+
+    student_id = get_current_user_id()
+    student = Student.query.get_or_404(student_id)
+
+    return jsonify({
+
+        "student": {
+            "id": student.id,
+            "full_name": student.full_name,
+            "roll_no": student.roll_no,
+            "department": student.department,
+            "cgpa": student.cgpa,
+            "education": student.education,
+            "skills": student.skills,
+            "experience": student.experience,
+            "email": student.email,
+
+            "resume_url":
+                f"/static/resumes/{student.resume_link}",
+
+            "is_blacklisted": student.is_blacklisted
+        }
+    }), 200
+
+
+# ============================================================
+# UPDATE STUDENT PROFILE
+# ============================================================
+
+@app.route("/student/profile", methods=["PATCH"])
+@role_required("student")
+def update_student_profile():
+
+    student_id = get_current_user_id()
+    student = Student.query.get_or_404(student_id)
+
+
+    email = request.form.get("email")
+    password = request.form.get("password")
+    roll_no = request.form.get("roll_no")
+    department = request.form.get("department")
+    cgpa = request.form.get("cgpa")
+    education = request.form.get("education")
+    skills = request.form.get("skills")
+    experience = request.form.get("experience")
+    resume = request.files.get("resume")
+
+
+    # EMAIL
+
+    if email and email != student.email:
+
+        existing_student = Student.query.filter_by( email=email ).first()
+
+
+        if existing_student:
+            return jsonify({
+                "message": "Email already exists"
+            }), 409
+
+        student.email = email
+
+
+    # ROLL NUMBER
+    if roll_no and roll_no != student.roll_no:
+        existing_roll = Student.query.filter_by( roll_no=roll_no ).first()
+
+
+        if existing_roll:
+            return jsonify({
+                "message": "Roll number already exists"
+            }), 409
+
+        student.roll_no = roll_no
+
+
+    # PASSWORD
+    if password:
+        student.password = generate_password_hash( password )
+
+
+    if department:
+        student.department = department
+
+
+    if cgpa:
+
+        try:
+            cgpa = float(cgpa)
+
+        except ValueError:
+            return jsonify({
+                "message": "Invalid CGPA"
+            }), 400
+
+
+        if cgpa < 0 or cgpa > 10:
+            return jsonify({
+                "message": "CGPA must be between 0 and 10"
+            }), 400
+
+        student.cgpa = cgpa
+
+
+    if education is not None:
+        student.education = education
+
+
+    if skills is not None:
+        student.skills = skills
+
+
+    if experience is not None:
+        student.experience = experience
+
+
+    # RESUME
+    if resume:
+        filename = secure_filename(resume.filename)
+
+        upload_folder = os.path.join(app.root_path,"static","resumes")
+
+        os.makedirs( upload_folder, exist_ok=True )
+
+        filepath = os.path.join( upload_folder,filename)
+
+        resume.save(filepath)
+
+        student.resume_link = filename
+
+
+    db.session.commit()
+
+
+    return jsonify({
+        "message":
+            "Student profile updated successfully."
+    }), 200
+
+
+# ============================================================
+# GET STUDENT PLACEMENT DRIVES
+# ============================================================
+
+@app.route("/student/drives", methods=["GET"])
+@role_required("student")
+def student_drives():
+
+    student_id = get_current_user_id()
+    student = Student.query.get_or_404(student_id)
+
+
+    company = request.args.get("company")
+    position = request.args.get("position")
+    skills = request.args.get("skills")
+
+    query = PlacementDrive.query.join(Company).filter(
+
+        PlacementDrive.status.in_([ "approved", "closed"]),
+
+        Company.is_approved == True,
+        Company.is_blacklisted == False
+
+    )
+
+
+    if company:
+
+        query = query.filter(
+            Company.full_name.ilike(
+                f"%{company}%"
+            )
+        )
+
+
+    if position:
+
+        query = query.filter(
+            PlacementDrive.title.ilike(
+                f"%{position}%"
+            )
+        )
+
+
+    if skills:
+
+        query = query.filter(
+            PlacementDrive.required_skills.ilike(
+                f"%{skills}%"
+            )
+        )
+
+
+    drives = query.all()
+
+    return jsonify({
+
+        "student_cgpa": student.cgpa,
+        "drives": [
+            {
+                "id": drive.id,
+                "title": drive.title,
+                "company_id": drive.company.id,
+                "company_name":   drive.company.full_name,
+                "job_location":   drive.job_location,
+                "salary_package": drive.salary_package,
+                "job_type":       drive.job_type,
+                "min_cgpa":       drive.min_cgpa,
+                "required_skills":drive.required_skills,
+                "deadline":       drive.deadline,
+                "status":         drive.status,
+
+                "total_applications": len(drive.applications),
+
+                "application": next(
+                    (
+                        {
+                            "id": application.id,
+                            "status": application.status
+                        }
+
+                        for application
+                        in drive.applications
+                        if application.student_id == student_id
+
+                    ),
+
+                    None
+                )
+            }
+            for drive in drives
+        ]
+    }), 200
+
+
+# ============================================================
+# GET STUDENT DRIVE DETAILS
+# ============================================================
+
+@app.route("/student/drives/<int:drive_id>", methods=["GET"])
+@role_required("student")
+def student_drive_detail(drive_id):
+
+    student_id = get_current_user_id()
+
+    drive = PlacementDrive.query.get_or_404( drive_id )
+    student = Student.query.get_or_404(student_id)
+
+    if drive.status not in [ "approved", "closed" ]:
+
+        return jsonify({
+            "message":
+                "Placement drive is not available"
+        }), 403
+
+    application = Application.query.filter_by(
+        student_id=student_id,
+        drive_id=drive_id
+    ).first()
+
+
+    return jsonify({
+        "student_cgpa": student.cgpa,
+        "drive": {
+            "id": drive.id,
+            "title": drive.title,
+            "job_description":    drive.job_description,
+            "job_location":       drive.job_location,
+            "salary_package":     drive.salary_package,
+            "job_type":           drive.job_type,
+            "min_cgpa":           drive.min_cgpa,
+            "deadline":           drive.deadline,
+            "required_skills":    drive.required_skills,
+            "required_experience":drive.required_experience,
+            "benefits":           drive.benefits,
+            "status":             drive.status,
+            "company_id":         drive.company.id,
+            "company_name":       drive.company.full_name,
+
+            "application": (
+                {
+                    "id": application.id,
+                    "status": application.status
+                }
+                if application else None
+            )
+        }
+    }), 200
+
+# ============================================================
+# APPLY TO PLACEMENT DRIVE
+# ============================================================
+
+@app.route( "/student/drives/<int:drive_id>/apply", methods=["POST"] )
+@role_required("student")
+def student_apply_drive(drive_id):
+
+    student_id = get_current_user_id()
+
+    student = Student.query.get_or_404( student_id )
+
+    drive = PlacementDrive.query.get_or_404( drive_id )
+
+    if drive.status != "approved":
+        return jsonify({
+            "message":
+                "Applications are not open for this drive"
+        }), 400
+
+    if drive.company.is_blacklisted:
+        return jsonify({
+            "message":
+                "Company is currently unavailable"
+        }), 400
+
+
+    if drive.deadline < datetime.now().date():
+        return jsonify({
+            "message":
+                "Application deadline has passed"
+        }), 400
+
+
+    if student.cgpa < drive.min_cgpa:
+        return jsonify({
+            "message":
+                f"Minimum CGPA required is {drive.min_cgpa}"
+        }), 400
+
+
+    existing_application = Application.query.filter_by(
+        student_id=student_id,
+        drive_id=drive_id
+    ).first()
+
+
+    if existing_application:
+        return jsonify({
+            "message":
+                "You have already applied to this drive"
+        }), 409
+
+
+    new_application = Application(  student_id=student_id,  drive_id=drive_id   )
+
+
+    db.session.add(new_application)
+    db.session.commit()
+
+    return jsonify({
+        "message":  "Application submitted successfully.",
+        "application_id": new_application.id
+    }), 201
+
+
+# ============================================================
+# WITHDRAW APPLICATION
+# ============================================================
+
+@app.route( "/student/applications/<int:application_id>/withdraw", methods=["DELETE"] )
+@role_required("student")
+def student_withdraw_application(application_id):
+
+    student_id = get_current_user_id()
+
+    application = Application.query.filter_by(
+        id=application_id,
+        student_id=student_id
+    ).first_or_404()
+
+
+    if application.status != "applied":
+        return jsonify({
+            "message":
+                "Only active applications can be withdrawn"
+        }), 400
+    
+    if application.drive.status == "closed":
+        return jsonify({
+            "message":
+                "Applications cannot be withdrawn after the drive is closed"
+        }), 400
+
+
+    db.session.delete(application)
+    db.session.commit()
+
+    return jsonify({
+        "message":
+            "Application withdrawn successfully."
+    }), 200
+
+
+# ============================================================
+# GET STUDENT APPLICATIONS
+# ============================================================
+
+@app.route("/student/applications", methods=["GET"])
+@role_required("student")
+def student_applications():
+
+    student_id = get_current_user_id()
+
+    applications = Application.query.filter_by( student_id=student_id ).order_by (
+        Application.applied_at.desc()
+    ).all()
+
+
+    return jsonify({
+        "applications": [
+            {
+                "id": application.id,
+                "drive_id":          application.drive.id,
+                "drive_title":       application.drive.title,
+                "drive_status":      application.drive.status,
+                "company_id":        application.drive.company.id,
+                "company_name":      application.drive.company.full_name,
+                "deadline":          application.drive.deadline,
+                "applied_at":        application.applied_at,
+                "status":            application.status,
+                "feedback":          application.feedback,
+                "interview_date":    application.interview_date,
+                "interview_details": application.interview_details
+            }
+            for application in applications
+        ]
+    }), 200
+
+
+# ============================================================
+# GET STUDENT INTERVIEWS
+# ============================================================
+
+@app.route("/student/interviews", methods=["GET"])
+@role_required("student")
+def student_interviews():
+
+    student_id = get_current_user_id()
+
+
+    applications = Application.query.filter(
+        Application.student_id == student_id,
+        Application.interview_date.isnot(None)
+    ).order_by(
+        Application.interview_date.asc()
+    ).all()
+
+
+    return jsonify({
+        "interviews": [
+            {
+                "application_id":      application.id,
+                "drive_id":            application.drive.id,
+                "drive_title":         application.drive.title,
+                "company_name":        application.drive.company.full_name,
+                "interview_date":      application.interview_date,
+                "interview_details":   application.interview_details,
+                "status":              application.status,
+                "feedback":            application.feedback
+            }
+            for application in applications
+        ]
+    }), 200
+
+
+# ============================================================
+# GET COMPANY DETAILS FOR STUDENT
+# ============================================================
+
+@app.route( "/student/companies/<int:company_id>", methods=["GET"])
+@role_required("student")
+def student_company_detail(company_id):
+
+    company = Company.query.get_or_404( company_id )
+
+
+    if (
+        not company.is_approved
+        or company.is_blacklisted
+    ):
+
+        return jsonify({
+            "message":
+                "Company is currently unavailable"
+        }), 403
+
+    approved_drives = PlacementDrive.query.filter_by(
+        company_id=company.id,
+        status="approved"
+    ).count()
+
+    return jsonify({
+        "company": {
+            "id":          company.id,
+            "full_name":   company.full_name,
+            "email":       company.email,
+            "website":     company.website,
+            "address":     company.address,
+            "description": company.description,
+            "total_active_drives": approved_drives
         }
     }), 200
 

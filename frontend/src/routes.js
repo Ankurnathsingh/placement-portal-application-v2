@@ -27,6 +27,16 @@ import CompanyApplications from "./components/company/Applications.vue"
 import DriveApplications from "./components/company/DriveApplications.vue"
 import CompanyStudentDetail from "./components/company/StudentDetail.vue"
 
+import StudentLayout from "./components/student/StudentLayout.vue"
+import StudentDashboard from "./components/student/Dashboard.vue"
+import StudentProfile from "./components/student/Profile.vue"
+import StudentProfileEdit from "./components/student/ProfileEdit.vue"
+import StudentDrives from "./components/student/Drives.vue"
+import StudentDriveDetail from "./components/student/DriveDetail.vue"
+import StudentApplications from "./components/student/Applications.vue"
+import StudentInterviews from "./components/student/Interviews.vue"
+import StudentCompanyDetail from "./components/student/CompanyDetail.vue"
+
 
 const routes = [
 
@@ -63,6 +73,19 @@ const routes = [
             {path: "applications",component: CompanyApplications},
             {path: "student/:id",component: CompanyStudentDetail}
         ]
+    },
+
+    {path: "/student", component: StudentLayout,
+        children: [
+            {path: "dashboard",component: StudentDashboard},
+            {path: "profile",component: StudentProfile},
+            {path: "profile/edit",component: StudentProfileEdit},
+            {path: "drives",component: StudentDrives},
+            {path: "drives/:id",component: StudentDriveDetail},
+            {path: "applications",component: StudentApplications},
+            {path: "interviews",component: StudentInterviews},
+            {path: "company/:id",component: StudentCompanyDetail}
+        ]
     }
 ]
 
@@ -85,9 +108,15 @@ router.beforeEach((to, from, next) => { // global navigation guard, runs before 
         }
     }
 
-     if (to.path.startsWith("/company")) {
+    if (to.path.startsWith("/company")) {
         if (!token || role != "company") {
             return next("/signin/company");
+        }
+    }
+
+    if (to.path.startsWith("/student")) {
+        if (!token || role != "student") {
+            return next("/signin/student");
         }
     }
 
