@@ -11,6 +11,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![Celery](https://img.shields.io/badge/Celery-37814A?style=for-the-badge&logo=celery&logoColor=white)](https://docs.celeryq.dev/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 
 ---
 
@@ -18,11 +19,8 @@
 
 [Overview](#-overview) •
 [Features](#-core-features) •
-[Architecture](#-system-architecture) •
-[Tech Stack](#-technology-stack) •
 [Installation](#-installation) •
 [API Reference](#-api-overview) •
-[Screenshots](#-screenshots)
 
 </div>
 
@@ -281,12 +279,52 @@ The frontend is a **Vue 3 SPA** built with Vite and Bootstrap 5:
 | **Email** | smtplib + MailHog | SMTP email sending (MailHog for dev capture) |
 | **Notifications** | Google Chat Webhooks | Interview reminders via chat integration |
 | **Data Export** | Python `csv` module | Async CSV report generation |
+| **Containerization** | Docker & Docker Compose | Multi-container orchestration for all 6 services |
 
 ---
 
 ## 🚀 Installation
 
-### Prerequisites
+### Option A: Docker Compose (Recommended — 1 Command)
+
+Instead of managing six separate terminals, you can run the entire stack (Redis, MailHog, Flask Backend, Celery Worker, Celery Beat, and Vue Frontend) with Docker Compose:
+
+#### Prerequisites
+- **Docker** & **Docker Compose** (e.g., [Docker Desktop](https://www.docker.com/products/docker-desktop/))
+
+#### 1. Clone & Start
+
+```bash
+git clone https://github.com/Ankurnathsingh/placement-portal-application-v2.git
+cd placement-portal-application-v2
+
+# (Optional) Copy .env.example to .env to customize JWT secret or Google Chat webhook
+cp .env.example .env
+
+# Build and start all 6 services
+docker-compose up --build
+```
+
+That's it! All services are wired together automatically:
+- **Vue Frontend:** `http://localhost:5173`
+- **Flask Backend API:** `http://127.0.0.1:5000`
+- **MailHog Web UI:** `http://localhost:8025`
+- **Redis:** `localhost:6379`
+
+The SQLite database and default admin account (`admin@college.com` / `admin123`) are initialized automatically on first startup.
+
+To run in the background or stop:
+```bash
+docker-compose up -d --build   # Start in detached mode
+docker-compose logs -f         # Follow logs
+docker-compose down            # Stop all containers
+```
+
+---
+
+### Option B: Manual Local Setup (6 Terminals)
+
+#### Prerequisites
 
 | Requirement | Version | Notes |
 |------------|---------|-------|
@@ -380,18 +418,19 @@ mailhog
 
 ### 7. Environment Configuration
 
-The application uses the following default configuration (no `.env` file required for development):
+The application uses sensible defaults (no `.env` file required for local or Docker development), and supports overrides via environment variables (see `.env.example`):
 
-| Setting | Default | Location |
-|---------|---------|----------|
-| Flask Secret Key | `this-is-a-secret-key` | `application/config.py` |
-| SQLite Database | `placement_portal.sqlite3` | `instance/` directory |
-| Redis Broker | `redis://localhost:6379/0` | `celery_config.py` |
-| Redis Cache | `localhost:6379` DB 1 | `app.py` |
-| SMTP Host | `localhost:1025` | `application/mail.py` |
-| Google Chat Webhook | *(needs configuration)* | `application/tasks.py` |
+| Setting | Default | Env Variable | Location |
+|---------|---------|--------------|----------|
+| Flask Secret Key | `this-is-a-secret-key` | `JWT_SECRET_KEY` | `application/config.py` |
+| SQLite Database | `placement_portal.sqlite3` | `SQLALCHEMY_DATABASE_URI` | `instance/` directory |
+| Redis Broker | `redis://localhost:6379/0` | `CELERY_BROKER_URL` | `celery_config.py` |
+| Redis Cache Host | `localhost:6379` DB 1 | `REDIS_HOST` / `REDIS_PORT` | `app.py` |
+| SMTP Host | `localhost:1025` | `SMTP_SERVER_HOST` / `SMTP_SERVER_PORT` | `application/mail.py` |
+| Google Chat Webhook | *(needs configuration)* | `GCHAT_WEBHOOK_URL` | `application/tasks.py` |
+| Frontend API URL | `http://127.0.0.1:5000` | `VITE_API_BASE_URL` | `frontend/src/services/api.js` |
 
-> **Google Chat Webhooks:** To enable interview reminders via Google Chat, replace `YOUR WEBHOOK URL` in `application/tasks.py` with your actual webhook URL. See [Google Chat Webhooks documentation](https://developers.google.com/chat/how-tos/webhooks).
+> **Google Chat Webhooks:** To enable interview reminders via Google Chat, set `GCHAT_WEBHOOK_URL` in `.env` (or replace `YOUR WEBHOOK URL` in `application/tasks.py`). See [Google Chat Webhooks documentation](https://developers.google.com/chat/how-tos/webhooks).
 
 ---
 
@@ -555,10 +594,18 @@ All endpoints return JSON. Authentication uses `Bearer <JWT>` in the `Authorizat
 ```
 placement-portal-application-v2/
 │
+├── .env.example                    # Optional environment variable overrides
+├── .gitignore                      # Root gitignore (excludes .env)
+├── docker-compose.yml              # Multi-container setup (6 services)
+├── README.md
+│
 ├── backend/
+│   ├── Dockerfile                  # Backend & Celery container image
+│   ├── .dockerignore               # Excludes local venv, cache, and runtime files
 │   ├── app.py                      # Flask app factory, Celery init, Beat schedules
 │   ├── celery_config.py            # Celery broker/backend configuration
-│   ├── create_db.py                # Database initialization & admin seeding
+│   ├── create_db.py                # Manual database reset & admin seeding script
+│   ├── init_db.py                  # Idempotent DB & admin init (used by Docker)
 │   ├── requirements.txt            # Python dependencies
 │   │
 │   ├── application/
@@ -578,65 +625,66 @@ placement-portal-application-v2/
 │       ├── resumes/                # Uploaded student resumes
 │       └── exports/                # Generated CSV export files
 │
-├── frontend/
-│   ├── index.html                  # SPA entry point
-│   ├── package.json                # Node.js dependencies & scripts
-│   ├── vite.config.js              # Vite build configuration
-│   │
-│   └── src/
-│       ├── main.js                 # Vue app bootstrap (Bootstrap CSS/JS import)
-│       ├── App.vue                 # Root component with <router-view>
-│       ├── routes.js               # Vue Router config with navigation guards
-│       ├── style.css               # Global custom styles
-│       │
-│       ├── services/
-│       │   ├── api.js              # Axios instance (base URL, JWT interceptor)
-│       │   ├── admin.js            # Admin API service functions
-│       │   ├── company.js          # Company API service functions
-│       │   └── student.js          # Student API service functions
-│       │
-│       └── components/
-│           ├── HomePage.vue        # Landing page with role-based sign-in
-│           ├── SigninPage.vue      # Role-parameterized login form
-│           ├── SignupPage.vue      # Student & company registration
-│           │
-│           ├── admin/
-│           │   ├── AdminLayout.vue     # Admin sidebar + nested router-view
-│           │   ├── Dashboard.vue       # Admin stats dashboard
-│           │   ├── Students.vue        # Student list management
-│           │   ├── StudentDetail.vue   # Individual student profile
-│           │   ├── Companies.vue       # Company list management
-│           │   ├── CompanyDetail.vue   # Individual company profile
-│           │   ├── Drives.vue          # Placement drive management
-│           │   ├── DriveDetail.vue     # Individual drive details
-│           │   ├── Applications.vue    # Application oversight
-│           │   └── Search.vue          # Cross-entity search
-│           │
-│           ├── company/
-│           │   ├── CompanyLayout.vue    # Company sidebar + nested router-view
-│           │   ├── Dashboard.vue       # Company stats dashboard
-│           │   ├── Profile.vue         # Company profile view
-│           │   ├── ProfileEdit.vue     # Edit company profile
-│           │   ├── Drives.vue          # Own placement drives list
-│           │   ├── DriveCreate.vue     # Create new placement drive
-│           │   ├── DriveDetail.vue     # Drive detail view
-│           │   ├── DriveEdit.vue       # Edit placement drive
-│           │   ├── Applications.vue    # All applications (with status management)
-│           │   ├── DriveApplications.vue # Applications for a specific drive
-│           │   └── StudentDetail.vue   # Applicant profile view
-│           │
-│           └── student/
-│               ├── StudentLayout.vue   # Student sidebar + nested router-view
-│               ├── Dashboard.vue       # Student stats + notifications
-│               ├── Profile.vue         # Student profile view
-│               ├── ProfileEdit.vue     # Edit profile (with resume upload)
-│               ├── Drives.vue          # Browse & search drives
-│               ├── DriveDetail.vue     # Drive detail + apply
-│               ├── Applications.vue    # Application history + CSV export
-│               ├── Interviews.vue      # Upcoming interviews calendar
-│               └── CompanyDetail.vue   # Company public profile
-│
-└── README.md
+└── frontend/
+    ├── Dockerfile                  # Frontend Vite dev container image
+    ├── .dockerignore               # Excludes node_modules and dist builds
+    ├── index.html                  # SPA entry point
+    ├── package.json                # Node.js dependencies & scripts
+    ├── package-lock.json           # Locked dependency versions
+    ├── vite.config.js              # Vite build configuration
+    │
+    └── src/
+        ├── main.js                 # Vue app bootstrap (Bootstrap CSS/JS import)
+        ├── App.vue                 # Root component with <router-view>
+        ├── routes.js               # Vue Router config with navigation guards
+        ├── style.css               # Global custom styles
+        │
+        ├── services/
+        │   ├── api.js              # Axios instance (API_BASE_URL, JWT interceptor)
+        │   ├── admin.js            # Admin API service functions
+        │   ├── company.js          # Company API service functions
+        │   └── student.js          # Student API service functions
+        │
+        └── components/
+            ├── HomePage.vue        # Landing page with role-based sign-in
+            ├── SigninPage.vue      # Role-parameterized login form
+            ├── SignupPage.vue      # Student & company registration
+            │
+            ├── admin/
+            │   ├── AdminLayout.vue     # Admin sidebar + nested router-view
+            │   ├── Dashboard.vue       # Admin stats dashboard
+            │   ├── Students.vue        # Student list management
+            │   ├── StudentDetail.vue   # Individual student profile
+            │   ├── Companies.vue       # Company list management
+            │   ├── CompanyDetail.vue   # Individual company profile
+            │   ├── Drives.vue          # Placement drive management
+            │   ├── DriveDetail.vue     # Individual drive details
+            │   ├── Applications.vue    # Application oversight
+            │   └── Search.vue          # Cross-entity search
+            │
+            ├── company/
+            │   ├── CompanyLayout.vue    # Company sidebar + nested router-view
+            │   ├── Dashboard.vue       # Company stats dashboard
+            │   ├── Profile.vue         # Company profile view
+            │   ├── ProfileEdit.vue     # Edit company profile
+            │   ├── Drives.vue          # Own placement drives list
+            │   ├── DriveCreate.vue     # Create new placement drive
+            │   ├── DriveDetail.vue     # Drive detail view
+            │   ├── DriveEdit.vue       # Edit placement drive
+            │   ├── Applications.vue    # All applications (with status management)
+            │   ├── DriveApplications.vue # Applications for a specific drive
+            │   └── StudentDetail.vue   # Applicant profile view
+            │
+            └── student/
+                ├── StudentLayout.vue   # Student sidebar + nested router-view
+                ├── Dashboard.vue       # Student stats + notifications
+                ├── Profile.vue         # Student profile view
+                ├── ProfileEdit.vue     # Edit profile (with resume upload)
+                ├── Drives.vue          # Browse & search drives
+                ├── DriveDetail.vue     # Drive detail + apply
+                ├── Applications.vue    # Application history + CSV export
+                ├── Interviews.vue      # Upcoming interviews calendar
+                └── CompanyDetail.vue   # Company public profile
 ```
 
 ---
@@ -732,7 +780,7 @@ Frontend Polls ──→ GET /csv-result/:task_id ──→ Status: "completed"
 - [ ] **Admin analytics dashboard** with charts (Chart.js / D3.js)
 - [ ] **Bulk operations** — approve/reject multiple drives or applications at once
 - [ ] **Comprehensive test suite** — pytest + Vue Test Utils
-- [ ] **Docker Compose** setup for one-command deployment
+- [x] **Docker Compose** setup for one-command deployment
 - [ ] **CI/CD pipeline** with automated testing and deployment
 
 ---

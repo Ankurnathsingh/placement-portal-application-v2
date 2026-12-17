@@ -17,7 +17,7 @@ from .models import (
 from .mail import send_email
 
 
-GCHAT_WEBHOOK_URL = "YOUR WEBHOOK URL"
+GCHAT_WEBHOOK_URL = os.environ.get("GCHAT_WEBHOOK_URL", "YOUR WEBHOOK URL")
 
 # ---------------------------------------------------------
 # TASK 1
@@ -68,7 +68,7 @@ def interview_reminder():
             Please check the Placement Portal for more information.
             """
 
-        if GCHAT_WEBHOOK_URL:
+        if GCHAT_WEBHOOK_URL and GCHAT_WEBHOOK_URL != "YOUR WEBHOOK URL":
 
             try:
 

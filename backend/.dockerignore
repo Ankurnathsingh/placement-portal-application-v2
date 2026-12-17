@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.git/
+celerybeat-schedule*
+dump.rdb
+instance/
+static/exports/*
+static/resumes/*

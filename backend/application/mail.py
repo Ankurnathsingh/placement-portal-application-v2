@@ -1,3 +1,4 @@
+import os
 import smtplib
 
 from email.mime.multipart import MIMEMultipart
@@ -6,8 +7,8 @@ from email.mime.base import MIMEBase
 from email import encoders
 
 
-SMTP_SERVER_HOST = "localhost"
-SMTP_SERVER_PORT = 1025
+SMTP_SERVER_HOST = os.environ.get("SMTP_SERVER_HOST", "localhost")
+SMTP_SERVER_PORT = int(os.environ.get("SMTP_SERVER_PORT", 1025))
 
 SENDER_ADDRESS = "placementportal@donotreply.in"
 SENDER_PASSWORD = ""

@@ -204,6 +204,7 @@ import {
     getStudentApplications,
     withdrawApplication
 } from "../../services/student";
+import { API_BASE_URL } from "../../services/api";
 
 export default {
     data() {
@@ -304,7 +305,7 @@ export default {
 
                                 const downloadResponse =
                                     await fetch(
-                                        `http://127.0.0.1:5000/download-csv/${filename}`,
+                                        `${API_BASE_URL}/download-csv/${filename}`,
                                         {
                                             headers: {
                                                 Authorization:

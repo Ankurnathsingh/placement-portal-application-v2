@@ -29,7 +29,7 @@
             </p>
 
             <a
-            :href="`http://127.0.0.1:5000${student.resume_url}`"
+            :href="`${apiBaseUrl}${student.resume_url}`"
             target="_blank"
             class="btn btn-primary">
             View Resume
@@ -40,11 +40,13 @@
 
 <script>
 import { getStudent } from "../../services/admin";
+import { API_BASE_URL } from "../../services/api";
 
 export default {
     data() {
         return {
             student: null,
+            apiBaseUrl: API_BASE_URL,
         };
     },
 

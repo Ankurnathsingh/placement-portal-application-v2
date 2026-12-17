@@ -70,7 +70,7 @@ export default {
             this.errorMessage = ""
             try {
 
-                const response = await api.post( "http://127.0.0.1:5000/signin",
+                const response = await api.post( "/signin",
                     {
                         email: this.email,
                         password: this.password,

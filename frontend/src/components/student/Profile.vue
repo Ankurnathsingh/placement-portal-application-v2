@@ -86,6 +86,7 @@
 
 <script>
 import { getStudentProfile } from "../../services/student";
+import { API_BASE_URL } from "../../services/api";
 
 export default {
     data() {
@@ -101,7 +102,7 @@ export default {
                 return "";
             }
 
-            return "http://127.0.0.1:5000" + this.student.resume_url;
+            return API_BASE_URL + this.student.resume_url;
         }
     },
 

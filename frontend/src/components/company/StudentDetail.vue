@@ -33,6 +33,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { getApplicantStudent } from "../../services/company";
+import { API_BASE_URL } from "../../services/api";
 
 const route = useRoute();
 const student = ref({});
@@ -42,7 +43,7 @@ const resumeUrl = computed(() => {
         return "#";
     }
 
-    return `http://127.0.0.1:5000${student.value.resume_url}`;
+    return `${API_BASE_URL}${student.value.resume_url}`;
 });
 
 const loadStudent = async () => {

@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask
 from flask_cors import CORS
 from celery.schedules import crontab
@@ -21,9 +23,9 @@ def create_app():
     )
     
     app.config["CACHE_TYPE"] = "RedisCache"
-    app.config["CACHE_REDIS_HOST"] = "localhost"
-    app.config["CACHE_REDIS_PORT"] = 6379
-    app.config["CACHE_REDIS_DB"] = 1
+    app.config["CACHE_REDIS_HOST"] = os.environ.get("REDIS_HOST", "localhost")
+    app.config["CACHE_REDIS_PORT"] = int(os.environ.get("REDIS_PORT", 6379))
+    app.config["CACHE_REDIS_DB"] = int(os.environ.get("CACHE_REDIS_DB", 1))
     app.config["CACHE_DEFAULT_TIMEOUT"] = 300
 
 
@@ -78,4 +80,7 @@ from application.routes import *
 
 if __name__ == "__main__":
 
-    app.run()
+    app.run(
+        host=os.environ.get("FLASK_HOST", "127.0.0.1"),
+        port=int(os.environ.get("FLASK_PORT", 5000)),
+    )
